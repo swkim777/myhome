@@ -13,7 +13,7 @@ export const siteContent: SiteContent = {
       '소프트웨어 엔지니어링의 정밀함과 크리에이티브 미디어의 직관을 결합하는 실험을 지속하고 있습니다.',
       '혼자서도 아이디어를 기획, 개발, 음악, 영상까지 완결성 있는 하나의 프로덕트로 만들어내는 1인 제작자(Solo Maker) 문화를 지향합니다.'
     ],
-    avatarSrc: '/blog/web-blog/assets/jowon.jpg',
+    avatarSrc: './assets/jowon.jpg',
     keywords: ['AI', '강의', '클라우드', 'Next.js', 'TypeScript', 'Prompt Engineering']
   },
   appTools: [

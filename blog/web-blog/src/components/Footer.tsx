@@ -54,7 +54,7 @@ export function Footer({ title, links }: FooterProps) {
         </div>
 
         <div className="mt-8 pt-8 border-t border-slate-100 dark:border-slate-800/60 text-center text-xs text-slate-400 dark:text-slate-500">
-          © {currentYear} {title}. All rights reserved. Built with Next.js, TypeScript & Tailwind CSS.
+          © {currentYear} {title}. All rights reserved. Built with React, Vite, TypeScript & Tailwind CSS.
         </div>
       </div>
     </footer>

@@ -28,13 +28,12 @@ export function Profile({ profile }: ProfileProps) {
           <div className="lg:col-span-4 flex flex-col items-center text-center">
             <div className="relative w-48 h-48 rounded-2xl overflow-hidden border-2 border-blue-500/30 dark:border-blue-400/30 bg-slate-100 dark:bg-slate-900 flex items-center justify-center shadow-lg">
               {!imageError ? (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src="/assets/jowon.jpg"
+                  src={profile.avatarSrc}
                   alt={`${profile.name} 프로필 사진`}
                   className="w-full h-full object-cover object-center transition-transform duration-300 hover:scale-105"
                   onError={() => {
-                    console.warn('Failed to load /assets/jowon.jpg, falling back to icon');
+                    console.warn(`Failed to load ${profile.avatarSrc}, falling back to icon`);
                     setImageError(true);
                   }}
                 />
