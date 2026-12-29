@@ -1,0 +1,14 @@
+[project]
+name = "ai-image-promptor"
+version = "0.1.0"
+description = "DALL·E 3 382 Styles × 7 Objects 프롬프트 및 이미지 탐색 웹앱"
+requires-python = ">=3.11"
+dependencies = [
+    "pillow>=11.0.0",
+    "pymupdf>=1.25.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8.0",
+]

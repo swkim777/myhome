@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image Promptor</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+    rel="stylesheet"
+  />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 상단 헤더 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="mobileMenuBtn" class="icon-btn mobile-only" type="button" aria-label="스타일 목록 열기">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">382</span>
+          <div>
+            <h1 class="brand-title">Image Promptor</h1>
+            <p class="brand-sub">382개 이미지 스타일 × 7개 Object 프롬프트 아카이브</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="statusSummary" class="status-pill">로딩 중…</span>
+        <button id="randomStyleBtn" class="btn-secondary" type="button" title="무작위 스타일 보기 (R)">
+          랜덤 스타일
+        </button>
+      </div>
+    </header>
+
+    <!-- 메인 레이아웃: 좌측 382 스타일 사이드바 + 우측 결과 스테이지 -->
+    <div class="workspace">
+      <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
+
+      <aside id="sidebar" class="sidebar" aria-label="알파벳순 스타일 목록">
+        <div class="sidebar-controls">
+          <div class="search-box">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              id="styleSearch"
+              type="search"
+              placeholder="스타일명 또는 설명 검색…"
+              autocomplete="off"
+              aria-label="스타일 검색"
+            />
+            <span id="styleCount" class="search-count">0</span>
+          </div>
+
+          <p class="sidebar-hint">
+            각 스타일의 대표 미리보기: <strong>a cup of coffee</strong>
+          </p>
+
+          <!-- 알파벳 빠른 이동 바 -->
+          <nav id="alphaBar" class="alpha-bar" aria-label="알파벳 인덱스"></nav>
+        </div>
+
+        <!-- 382개 알파벳순 스타일 목록 -->
+        <div id="styleList" class="style-list" role="listbox" aria-label="스타일 선택"></div>
+      </aside>
+
+      <main class="stage" id="mainStage">
+        <!-- 선택된 스타일 헤더 -->
+        <section class="style-header">
+          <div class="style-title-row">
+            <h2 id="activeStyleName" class="style-name">—</h2>
+            <div class="style-nav-btns">
+              <button id="prevStyleBtn" class="icon-btn" type="button" title="이전 스타일 (↑)" aria-label="이전 스타일">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <button id="nextStyleBtn" class="icon-btn" type="button" title="다음 스타일 (↓)" aria-label="다음 스타일">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <p id="activeStyleDescKo" class="style-desc-ko"></p>
+          <p id="activeStyleDescEn" class="style-desc-en"></p>
+        </section>
+
+        <!-- 7개 Object 선택기 (라벨 + 썸네일 스트립) -->
+        <section class="object-selector-section" aria-label="Object 선택 (7종)">
+          <div class="section-head">
+            <h3 class="section-title">Object 선택 (7종)</h3>
+            <span class="kbd-hint">키보드 ← / → 로 전환</span>
+          </div>
+          <div id="objectStrip" class="object-strip" role="tablist" aria-label="7개 Object"></div>
+        </section>
+
+        <!-- 결과 출력 영역: 이미지 + Input/Revised 프롬프트 -->
+        <section class="result-grid" aria-live="polite">
+          <!-- 생성 이미지 카드 -->
+          <figure class="artwork-panel">
+            <div class="artwork-frame" id="artworkFrame" role="button" tabindex="0" title="클릭하여 원본 크기로 확대">
+              <img id="resultImage" src="" alt="" />
+              <span class="zoom-badge">확대 보기</span>
+            </div>
+            <figcaption class="artwork-caption">
+              <div>
+                <span id="captionStyle" class="caption-style"></span>
+                <span class="caption-sep">/</span>
+                <span id="captionObject" class="caption-object"></span>
+              </div>
+              <a id="downloadImgBtn" class="link-action" href="#" download>이미지 저장</a>
+            </figcaption>
+          </figure>
+
+          <!-- 프롬프트 출력 패널 -->
+          <div class="prompts-panel">
+            <div class="prompt-block">
+              <div class="prompt-block-head">
+                <div>
+                  <h3 class="prompt-label">Input Prompt</h3>
+                  <p class="prompt-sub">사용자가 입력한 기본 프롬프트</p>
+                </div>
+                <button id="copyInputBtn" class="btn-copy" type="button">복사</button>
+              </div>
+              <pre id="inputPromptText" class="prompt-code"></pre>
+            </div>
+
+            <div class="prompt-block prompt-block-primary">
+              <div class="prompt-block-head">
+                <div>
+                  <h3 class="prompt-label">Revised Prompt</h3>
+                  <p class="prompt-sub">Gemini가 이미지 생성을 위해 확장한 실제 프롬프트</p>
+                </div>
+                <button id="copyRevisedBtn" class="btn-copy btn-copy-primary" type="button">복사</button>
+              </div>
+              <p id="revisedPromptText" class="prompt-prose"></p>
+              <div class="prompt-meta">
+                <span id="revisedWordCount"></span>
+                <span id="pdfPageBadge"></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 나만의 주제로 프롬프트 생성 -->
+        <section class="custom-builder" aria-label="내 주제로 프롬프트 생성">
+          <div class="custom-builder-head">
+            <div>
+              <h3 class="prompt-label">내 주제로 프롬프트 생성</h3>
+              <p class="prompt-sub">
+                원하는 주제를 입력하면 현재 선택한 <strong id="builderStyleBadge">—</strong> 스타일에 맞춘 기본·확장 프롬프트를 즉시 생성합니다.
+              </p>
+            </div>
+            <div class="aspect-group" role="group" aria-label="화면 비율">
+              <button type="button" class="aspect-btn active" data-aspect="square aspect ratio">1:1</button>
+              <button type="button" class="aspect-btn" data-aspect="wide 16:9 landscape aspect ratio">16:9</button>
+              <button type="button" class="aspect-btn" data-aspect="vertical 9:16 portrait aspect ratio">9:16</button>
+              <button type="button" class="aspect-btn" data-aspect="4:3 aspect ratio">4:3</button>
+            </div>
+          </div>
+
+          <div class="custom-input-row">
+            <input
+              id="customSubjectInput"
+              type="text"
+              placeholder="주제를 입력하세요 (예: a cozy bookstore in the rain, 서울 남산타워의 노을)"
+              autocomplete="off"
+              aria-label="프롬프트를 생성할 주제"
+            />
+            <button id="clearSubjectBtn" class="btn-secondary" type="button">초기화</button>
+          </div>
+
+          <div class="example-chips" aria-label="예시 주제">
+            <span class="chips-label">예시:</span>
+            <button type="button" class="chip-btn" data-subject="a cozy bookstore on a rainy night">비 오는 밤의 아늑한 서점</button>
+            <button type="button" class="chip-btn" data-subject="a traditional Korean hanok village in snow">눈 내리는 한옥 마을</button>
+            <button type="button" class="chip-btn" data-subject="an astronaut drinking tea on the moon">달에서 차를 마시는 우주비행사</button>
+            <button type="button" class="chip-btn" data-subject="a vintage bicycle beside a canal">운하 옆 빈티지 자전거</button>
+          </div>
+
+          <div id="customOutputArea" class="custom-outputs" hidden>
+            <div class="custom-output-card">
+              <div class="custom-output-head">
+                <span class="custom-output-title">기본 프롬프트 (Gemini 표준)</span>
+                <button id="copyCustomBasicBtn" class="btn-copy" type="button">복사</button>
+              </div>
+              <pre id="customBasicPrompt" class="prompt-code"></pre>
+            </div>
+
+            <div class="custom-output-card custom-output-card-accent">
+              <div class="custom-output-head">
+                <span class="custom-output-title">확장 프롬프트 (스타일 특징 반영)</span>
+                <button id="copyCustomDetailedBtn" class="btn-copy btn-copy-primary" type="button">복사</button>
+              </div>
+              <p id="customDetailedPrompt" class="prompt-prose"></p>
+            </div>
+          </div>
+        </section>
+
+        <footer class="stage-footer">
+          출처: <code>DALL·E-3_382styles_watermark.pdf</code> (Jehyun LEE, 2024.03.20) — 원자료의 무단 인용을 금합니다.
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- 이미지 확대 라이트박스 -->
+  <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="이미지 확대 보기">
+    <div class="lightbox-inner">
+      <button id="lightboxClose" class="lightbox-close" type="button" aria-label="닫기">×</button>
+      <img id="lightboxImg" src="" alt="" />
+      <p id="lightboxCaption" class="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
