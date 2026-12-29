@@ -49,6 +49,8 @@ const el = {
   lightboxCaption: document.getElementById("lightboxCaption"),
   lightboxClose: document.getElementById("lightboxClose"),
   builderStyleBadge: document.getElementById("builderStyleBadge"),
+  builderObjectBadge: document.getElementById("builderObjectBadge"),
+  customDetailedTitle: document.getElementById("customDetailedTitle"),
   customSubjectInput: document.getElementById("customSubjectInput"),
   clearSubjectBtn: document.getElementById("clearSubjectBtn"),
   customOutputArea: document.getElementById("customOutputArea"),
@@ -241,9 +243,111 @@ function renderStage() {
   syncHash();
 }
 
-/** 사용자 입력 주제 + 선택된 스타일에 맞춘 기본/확장 프롬프트를 생성한다. */
+/** Object별 원문 고유 명사/세부 묘사 패턴 (참고 프롬프트 치환 및 스타일 문장 추출용) */
+const OBJECT_PATTERNS = {
+  coffee: {
+    subjectRe: /\b(a cup of coffee|the coffee cup|a coffee cup|coffee cup|the cup)\b/gi,
+    specificRe: /\b(espresso|steam|saucer|caffeine|latte|mug|coffee beans?)\b/i,
+  },
+  cat: {
+    subjectRe: /\b(a cute cat|a charming feline figure|the charming feline|a feline|the cat|a cat|kitten)\b/gi,
+    specificRe: /\b(whiskers|paws|feline|fluffy fur|coat|ears|tail|meow)\b/i,
+  },
+  boy: {
+    subjectRe: /\b(a young boy|the young boy|boy with a basket of fruit|the boy|a male child|the child)\b/gi,
+    specificRe: /\b(apples|oranges|bananas|grapes|wicker basket|basket of fruit|fruits|caucasian|asian descent)\b/i,
+  },
+  eiffel: {
+    subjectRe: /\b(the eiffel tower|eiffel tower|the iconic french structure|the tower)\b/gi,
+    specificRe: /\b(iron lattice|parisian|paris|french structure|lattice structure)\b/i,
+  },
+  sunflowers: {
+    subjectRe: /\b(a bunch of sunflowers|the sunflowers|sunflowers|the flowers)\b/gi,
+    specificRe: /\b(petals|stems|seeds|blooms of sunflower)\b/i,
+  },
+  pond: {
+    subjectRe: /\b(monet'?s famous water-lily pond|the water-lily pond|a water-lily pond|water-lily pond|the tranquil pond|the pond)\b/gi,
+    specificRe: /\b(lily pads|water lilies|water-lilies|monet|floating green lilies|blossomed flowers)\b/i,
+  },
+  piano: {
+    subjectRe: /\b(two young girls|young girls at the piano|the two girls|the girls)\b/gi,
+    specificRe: /\b(piano stool|black and white keys|melody|hispanic|middle-eastern|south asian|blonde hair|curly brown hair|grand piano|piano)\b/i,
+  },
+};
+
+/**
+ * 선택한 Object의 Revised Prompt에서 스타일·구도·조명·질감 표현을 추출하고
+ * 사용자 주제(subject)와 화면 비율(aspect)에 맞게 자연스럽게 재구성한다.
+ */
+function buildAdaptedPrompt(style, obj, refPrompt, subject, aspect) {
+  const cleanAspect = aspect.trim();
+  const descEn = (style.description_en || "").trim();
+  const pattern = OBJECT_PATTERNS[obj.id];
+
+  // 참고 프롬프트가 없으면 스타일 설명 기반 폴백
+  if (!refPrompt || !refPrompt.trim()) {
+    const styleLine = descEn
+      ? `Embody the visual language of ${style.name}: ${descEn}`
+      : `Embody the distinctive visual language, palette, and textures of ${style.name}.`;
+    return `Create an image of ${subject}, rendered in the style of ${style.name} (${cleanAspect}). ${styleLine}`;
+  }
+
+  // 비율 표현을 사용자 선택 비율로 치환 (중복 관사 방지)
+  const aspectNormalized = refPrompt
+    .replace(/\b(perfect\s+)?square(-shaped)?\s+(aspect ratio|frame|format|canvas)\b/gi, cleanAspect)
+    .replace(/\bequilateral boundaries\b/gi, `${cleanAspect} framing`);
+
+  // 문장 단위로 분리하여 스타일/분위기/구도 중심 문장을 선별하고 주제를 치환
+  const sentences = aspectNormalized
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const styleCueRe =
+    /\b(style|aesthetic|color|palette|light|lighting|shadow|texture|composition|mood|atmosphere|depth|line|brush|contrast|tone|shading|perspective|detail|illusion|vivid|vibrant|soft|bold|minimal|geometric|abstract|dynamic|serene|visual|artwork|painting|illustration|render|frame|aspect ratio|background|surface|pattern)\b/i;
+
+  const adaptedSentences = [];
+  for (let i = 0; i < sentences.length; i++) {
+    let s = sentences[i];
+    const hasStyleCue = styleCueRe.test(s);
+    const hasObjectSpecifics = pattern ? pattern.specificRe.test(s) : false;
+
+    // 첫 문장이거나 스타일 키워드가 풍부한 문장 우선 채택 (원본 피사체 고유 소품만 나열한 문장은 제외)
+    if (i === 0 || (hasStyleCue && !hasObjectSpecifics)) {
+      if (pattern) {
+        s = s.replace(pattern.subjectRe, subject);
+      }
+      s = s.charAt(0).toUpperCase() + s.slice(1);
+      adaptedSentences.push(s);
+    } else if (hasStyleCue && hasObjectSpecifics && adaptedSentences.length < 2) {
+      // 문장이 부족할 경우 스타일 표현을 보존하면서 피사체 치환
+      if (pattern) {
+        s = s.replace(pattern.subjectRe, subject);
+      }
+      s = s.charAt(0).toUpperCase() + s.slice(1);
+      adaptedSentences.push(s);
+    }
+  }
+
+  const styleBody = adaptedSentences.join(" ");
+
+  // 참고 문장이 이미 주제를 자연스럽게 포함하고 있으면 중복 서두 없이 바로 출력
+  if (styleBody && styleBody.toLowerCase().includes(subject.toLowerCase())) {
+    const hasAspect = styleBody.toLowerCase().includes(cleanAspect.toLowerCase());
+    return hasAspect ? styleBody : `${styleBody} Compose the scene in a ${cleanAspect}.`;
+  }
+  const header = `Create an image of ${subject}, rendered in the style of ${style.name} with a ${cleanAspect}.`;
+  const descClause = descEn ? `${descEn} ` : "";
+  return `${header} ${descClause}${styleBody}`.trim();
+}
+
+/** 사용자 입력 주제 + 선택된 스타일 + 선택된 Object의 Revised Prompt를 참고해 기본/확장 프롬프트를 생성한다. */
 function renderCustomPrompt(style) {
+  const obj = state.objects.find((o) => o.id === state.activeObjectId) || state.objects[0];
   el.builderStyleBadge.textContent = style.name;
+  el.builderObjectBadge.textContent = `${obj.label} (${obj.ko})`;
+  el.customDetailedTitle.textContent = `확장 프롬프트 (스타일 특징 반영 · ${obj.ko} 프롬프트 참고)`;
+
   const subject = state.customSubject.trim();
   if (!subject) {
     el.customOutputArea.hidden = true;
@@ -254,17 +358,15 @@ function renderCustomPrompt(style) {
   const basic = `${subject}, in style of ${style.name}, ${state.customAspect}`;
   el.customBasicPrompt.textContent = basic;
 
-  const descEn = (style.description_en || "").replace(/\.$/, "");
-  const styleEssence = descEn
-    ? `Embody the visual language of ${style.name} (${descEn}).`
-    : `Embody the distinctive visual language, textures, and color palette of ${style.name}.`;
-
-  const detailed =
-    `Create an image of ${subject}, rendered in the style of ${style.name}. ` +
-    `${styleEssence} ` +
-    `Compose the scene deliberately within a ${state.customAspect}, emphasizing authentic brushwork, lighting, depth, and surface details characteristic of ${style.name}, while keeping ${subject} as the clear focal point.`;
-
-  el.customDetailedPrompt.textContent = detailed;
+  const refItem = style.items[obj.id];
+  const refPrompt = refItem ? refItem.revised_prompt : "";
+  el.customDetailedPrompt.textContent = buildAdaptedPrompt(
+    style,
+    obj,
+    refPrompt,
+    subject,
+    state.customAspect
+  );
 }
 
 /** 현재 선택된 스타일 + Object의 이미지와 프롬프트를 출력한다. */
